@@ -8,6 +8,7 @@ export interface ModPickerProps {
   loader?: string
   projectType: string
   actionLabel?: string
+  searchPlaceholder?: string
   autoLatest?: boolean
   busyId?: string | null
   onPick: (project: ModProject, file: ModFile, source: 'modrinth' | 'curseforge') => void
@@ -18,6 +19,7 @@ export default function ModPicker({
   loader,
   projectType,
   actionLabel = 'Установить',
+  searchPlaceholder = 'Поиск модов…',
   autoLatest = false,
   busyId,
   onPick
@@ -135,7 +137,7 @@ export default function ModPicker({
           <option value="curseforge">CurseForge</option>
         </Select>
         <TextInput
-          placeholder="Поиск модов…"
+          placeholder={searchPlaceholder}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && search()}

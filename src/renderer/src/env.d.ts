@@ -44,6 +44,72 @@ interface InstanceLoader {
   version: string
 }
 
+type ServerCore = 'vanilla' | 'paper' | 'purpur' | 'fabric' | 'forge' | 'neoforge' | 'quilt'
+
+interface ServerProperties {
+  'server-ip': string
+  'server-port': number
+  'max-players': number
+  'online-mode': boolean
+  'white-list': boolean
+  motd: string
+  difficulty: string
+  gamemode: string
+  pvp: boolean
+  'allow-flight': boolean
+  'spawn-monsters': boolean
+  'spawn-animals': boolean
+  'enable-command-block': boolean
+  'view-distance': number
+  'simulation-distance': number
+  [key: string]: string | number | boolean
+}
+
+interface LocalServer {
+  id: string
+  displayName: string
+  versionId: string
+  core: ServerCore
+  coreVersion?: string
+  coreBuild?: string
+  jarPath?: string
+  launchArgsFile?: string
+  javaMajor?: number
+  memoryMb: number
+  javaArgs?: string
+  eulaAccepted: boolean
+  createdAt: number
+  lastPlayed?: number
+  installedAt?: number
+  properties: ServerProperties
+}
+
+type ServerPatch = Partial<Pick<LocalServer, 'displayName' | 'memoryMb' | 'javaMajor' | 'javaArgs' | 'properties'>>
+
+interface ServerNetworkInfo {
+  hostname: string
+  addresses: { address: string; name: string }[]
+}
+
+interface ServerProgress {
+  serverId: string
+  phase: string
+  done: number
+  total: number
+}
+
+interface ServerStatus {
+  serverId: string
+  state: 'starting' | 'running' | 'stopping' | 'stopped' | 'error'
+  code?: number | null
+  message?: string
+}
+
+interface ServerLogEvent {
+  serverId: string
+  line: string
+}
+
 interface LauncherInstance {
   name: string
   displayName: string
@@ -250,6 +316,39 @@ interface Window {
     getCover(name: string): Promise<string | null>
     setCover(name: string, dataUrl: string | null): Promise<string | null>
     openInstanceFile(name: string, rel: string): Promise<string>
+    listServers(): Promise<LocalServer[]>
+    getServerNetworkInfo(): Promise<ServerNetworkInfo>
+    createServer(opts: {
+      displayName: string
+      versionId: string
+      core: ServerCore
+      memoryMb?: number
+      port?: number
+    }): Promise<LocalServer>
+    updateServer(id: string, patch: ServerPatch): Promise<LocalServer>
+    acceptServerEula(id: string): Promise<LocalServer>
+    installServerCore(id: string): Promise<LocalServer>
+    startServer(id: string): Promise<number>
+    stopServer(id: string): Promise<boolean>
+    sendServerCommand(id: string, command: string): Promise<boolean>
+    getServerLogs(id: string): Promise<string[]>
+    runningServers(): Promise<string[]>
+    isServerCoreReady(id: string): Promise<boolean>
+    openServerFolder(id: string): Promise<string>
+    deleteServer(id: string): Promise<LocalServer[]>
+    listServerContent(id: string, subdir: string): Promise<string[]>
+    installServerContent(
+      id: string,
+      source: 'modrinth' | 'curseforge' | 'url',
+      projectId: string | undefined,
+      file: { url: string; filename: string; size?: number },
+      subdir: string
+    ): Promise<string[]>
+    removeServerContent(id: string, subdir: string, filename: string): Promise<string[]>
+    onServerProgress(cb: (progress: ServerProgress) => void): () => void
+    onServerLog(cb: (event: ServerLogEvent) => void): () => void
+    onServerInstallLog(cb: (event: ServerLogEvent) => void): () => void
+    onServerStatus(cb: (status: ServerStatus) => void): () => void
     listBackups(name: string): Promise<BackupEntry[]>
     createBackup(name: string, label?: string): Promise<BackupEntry[]>
     restoreBackup(name: string, id: string): Promise<BackupEntry[]>

@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain, clipboard, shell } from 'electron'
 import { basename, dirname, join } from 'path'
+import { hostname as osHostname, networkInterfaces } from 'os'
 import { readdirSync } from 'fs'
 import { spawn } from 'child_process'
 import { log, logLines, getLogs, clearLogs, saveLogs } from './logger'
@@ -16,7 +17,7 @@ import { createBackup, listBackups, restoreBackup, deleteBackup } from './instan
 import { findJava, downloadJava } from './game/java'
 import { searchModrinth, getModrinthVersions } from './mods/modrinth'
 import { searchCurseforge, getCurseforgeFiles } from './mods/curseforge'
-import { listContentFiles, removeContentFile, type ContentDir } from './mods/install'
+import { installFile, listContentFiles, removeContentFile, type ContentDir } from './mods/install'
 import { installModrinthPack, installCurseforgePack } from './mods/packs'
 import type { ModSearchOptions } from './mods/types'
 import {
@@ -30,6 +31,27 @@ import {
   type InstanceLoader
 } from './instances/manager'
 import { listWorlds, listScreenshots, getCover, setCover, openInstanceFile } from './instances/extras'
+import {
+  acceptServerEula,
+  createServer,
+  deleteServer,
+  getServer,
+  isServerCoreReady,
+  listServers,
+  serverDir,
+  updateServer,
+  type ServerCore,
+  type ServerPatch
+} from './servers/manager'
+import { installServerCore } from './servers/install'
+import {
+  getServerLogs,
+  isServerRunning,
+  runningServerIds,
+  sendServerCommand,
+  startServer,
+  stopServer
+} from './servers/runner'
 import { scanAllLaunchers, importPrismInstance, type PrismInstanceInfo } from './instances/importPrism'
 import {
   exportModpack,
@@ -56,6 +78,33 @@ import {
 } from './friends/service'
 
 let msLoginAbort: AbortController | null = null
+
+function serverContentDir(id: string, subdir: string): ContentDir {
+  const server = getServer(id)
+  if (!server) throw new Error('Сервер не найден')
+  const expected = server.core === 'paper' || server.core === 'purpur' ? 'plugins' : 'mods'
+  if (subdir !== expected) throw new Error(`Для ${server.core} используется папка ${expected}`)
+  return subdir
+}
+
+function serverNetworkInfo(): { hostname: string; addresses: { address: string; name: string }[] } {
+  const seen = new Set<string>()
+  const addresses: { address: string; name: string }[] = []
+  for (const [name, entries] of Object.entries(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family !== 'IPv4' || entry.internal || seen.has(entry.address)) continue
+      seen.add(entry.address)
+      addresses.push({ address: entry.address, name })
+    }
+  }
+  const priority = (entry: { address: string; name: string }): number => {
+    if (/^(?:ethernet|wi-fi|беспроводная сеть|подключение по локальной сети)/i.test(entry.name)) return 0
+    if (/^(?:169\.254\.)/.test(entry.address)) return 2
+    return 1
+  }
+  addresses.sort((a, b) => priority(a) - priority(b))
+  return { hostname: osHostname(), addresses }
+}
 
 export function registerIpc(): void {
   initFriendsEvents()
@@ -283,6 +332,92 @@ export function registerIpc(): void {
     return getCover(name)
   })
   ipcMain.handle('instance:openFile', (_event, name: string, rel: string) => openInstanceFile(name, rel))
+
+  ipcMain.handle('servers:list', () => listServers())
+  ipcMain.handle('servers:running', () => runningServerIds())
+  ipcMain.handle('servers:network', () => serverNetworkInfo())
+  ipcMain.handle('servers:create', (_event, opts: {
+    displayName: string
+    versionId: string
+    core: ServerCore
+    memoryMb?: number
+    port?: number
+  }) => {
+    const server = createServer(opts)
+    log('info', 'server', `Создан сервер «${server.displayName}» (${server.core} ${server.versionId})`)
+    return server
+  })
+  ipcMain.handle('servers:update', (_event, id: string, patch: ServerPatch) => updateServer(id, patch))
+  ipcMain.handle('servers:eula', (_event, id: string) => {
+    const server = acceptServerEula(id)
+    log('info', 'server', `EULA принята: «${server.displayName}»`)
+    return server
+  })
+  ipcMain.handle('servers:install', async (_event, id: string) => {
+    if (isServerRunning(id)) throw new Error('Остановите сервер перед переустановкой ядра')
+    const win = BrowserWindow.getAllWindows()[0]
+    const server = getServer(id)
+    log('info', 'server', `Установка ядра: «${server?.displayName ?? id}»`)
+    const result = await installServerCore(
+      id,
+      (progress) => win?.webContents.send('servers:progress', { serverId: id, ...progress }),
+      (line) => win?.webContents.send('servers:install-log', { serverId: id, line })
+    )
+    log('info', 'server', `Ядро установлено: «${result.displayName}»`)
+    return result
+  })
+  ipcMain.handle('servers:start', (_event, id: string) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    const server = getServer(id)
+    log('info', 'server', `Запуск сервера «${server?.displayName ?? id}»`)
+    return startServer(
+      id,
+      (progress) => win?.webContents.send('servers:progress', { serverId: id, ...progress }),
+      (line) => {
+        logLines('info', 'server', line)
+        win?.webContents.send('servers:log', { serverId: id, line })
+      },
+      (status) => win?.webContents.send('servers:status', status)
+    ).then((code) => {
+      log('info', 'server', `Сервер остановлен (код ${code})`)
+      return code
+    })
+  })
+  ipcMain.handle('servers:stop', async (_event, id: string) => {
+    const win = BrowserWindow.getAllWindows()[0]
+    return stopServer(id, (status) => win?.webContents.send('servers:status', status))
+  })
+  ipcMain.handle('servers:command', (_event, id: string, command: string) => sendServerCommand(id, command))
+  ipcMain.handle('servers:logs', (_event, id: string) => getServerLogs(id))
+  ipcMain.handle('servers:ready', (_event, id: string) => isServerCoreReady(id))
+  ipcMain.handle('servers:openFolder', (_event, id: string) => shell.openPath(serverDir(id)))
+  ipcMain.handle('servers:delete', (_event, id: string) => {
+    if (isServerRunning(id)) throw new Error('Остановите сервер перед удалением')
+    deleteServer(id)
+    return listServers()
+  })
+  ipcMain.handle('servers:content:list', (_event, id: string, subdir: string) =>
+    listContentFiles(serverDir(id), serverContentDir(id, subdir))
+  )
+  ipcMain.handle('servers:content:install', async (
+    _event,
+    id: string,
+    source: 'modrinth' | 'curseforge' | 'url',
+    projectId: string | undefined,
+    file: { url: string; filename: string; size?: number },
+    subdir: string
+  ) => {
+    if (isServerRunning(id)) throw new Error('Остановите сервер перед изменением плагинов и модов')
+    const contentDir = serverContentDir(id, subdir)
+    await installFile(serverDir(id), file, contentDir)
+    return listContentFiles(serverDir(id), contentDir)
+  })
+  ipcMain.handle('servers:content:remove', (_event, id: string, subdir: string, filename: string) => {
+    if (isServerRunning(id)) throw new Error('Остановите сервер перед изменением плагинов и модов')
+    const contentDir = serverContentDir(id, subdir)
+    removeContentFile(serverDir(id), contentDir, filename)
+    return listContentFiles(serverDir(id), contentDir)
+  })
 
   ipcMain.handle('import:scan', () => scanAllLaunchers())
   ipcMain.handle('import:prism', async (_event, info: PrismInstanceInfo) => {

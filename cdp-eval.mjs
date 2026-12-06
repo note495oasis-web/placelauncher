@@ -1,5 +1,6 @@
 const expr = process.argv[2]
-const targets = await (await fetch('http://127.0.0.1:9222/json')).json()
+const port = process.argv[3] ?? '9222'
+const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json()
 const page = targets.find((t) => t.type === 'page' && t.url.includes('renderer/index.html'))
 if (!page) { console.error('NO_PAGE'); process.exit(1) }
 const ws = new WebSocket(page.webSocketDebuggerUrl)

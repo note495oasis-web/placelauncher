@@ -29,7 +29,7 @@ const defaults: Settings = {
   javaPath: '',
   gameDir: '',
   proxy: { mode: 'off', type: 'socks5', host: '', port: 1080 },
-  curseforgeApiKey: '',
+  curseforgeApiKey: '$2a$10$9SuWm0fcMJA3pUSjb0bw8ORPWgL31vuKkVTawh4tym/kkmImvXFXq',
   microsoftClientId: '',
   backendUrl: '',
   showAllVersions: false,

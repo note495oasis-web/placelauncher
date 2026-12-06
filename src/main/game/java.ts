@@ -105,7 +105,9 @@ function targetMajor(required: number): number {
   if (required <= 8) return 8
   if (required <= 11) return 11
   if (required <= 17) return 17
-  return 21
+  if (required <= 21) return 21
+  if (required <= 25) return 25
+  return required
 }
 
 export async function ensureJava(

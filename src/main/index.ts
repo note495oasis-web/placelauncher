@@ -5,6 +5,7 @@ import { registerIpc } from './ipc'
 import { shutdownFriends } from './friends/service'
 import { initUpdater } from './updater'
 import { initLogger } from './logger'
+import { stopAllServers } from './servers/runner'
 
 // Preserve user data across the Aurora → PlaceLauncher rebrand: migrate the legacy
 // userData folder once, falling back to it when files are still locked by a running game.
@@ -70,6 +71,14 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
 })
 
-app.on('before-quit', () => {
+let shuttingDown = false
+
+app.on('before-quit', (event) => {
   shutdownFriends()
+  if (shuttingDown) return
+  event.preventDefault()
+  shuttingDown = true
+  void stopAllServers()
+    .catch(() => {})
+    .finally(() => app.quit())
 })

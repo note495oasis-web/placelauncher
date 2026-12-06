@@ -23,11 +23,13 @@ const APRIL_FOOLS = new Set([
 export default function CreateInstanceModal({
   open,
   onClose,
-  onCreated
+  onCreated,
+  onCreateServer
 }: {
   open: boolean
   onClose: () => void
   onCreated: () => void
+  onCreateServer?: () => void
 }): JSX.Element {
   const toast = useToast()
   const [versions, setVersions] = useState<{ id: string; type: string }[]>([])
@@ -183,6 +185,12 @@ export default function CreateInstanceModal({
       )}
 
       {progress && <Progress value={progress.done} max={progress.total} label={progress.label} />}
+      {onCreateServer && (
+        <p className="muted small create-server-hint">
+          Хочешь играть с друзьями? Можно поднять собственный сервер на этом компьютере —{' '}
+          <button type="button" className="link-btn" onClick={onCreateServer}>создать сервер</button>.
+        </p>
+      )}
       <div className="btn-row">
         <Button onClick={create} disabled={creating}>
           {creating ? 'Создание…' : withMods ? `Создать и установить (${selected.length})` : 'Создать экземпляр'}

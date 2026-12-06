@@ -56,6 +56,9 @@ export const IconSearch = ({ size }: P): JSX.Element => (
 export const IconCube = ({ size }: P): JSX.Element => (
   <Svg size={size}><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><polyline points="3.27 6.96 12 12.01 20.73 6.96" /><line x1="12" y1="22.08" x2="12" y2="12" /></Svg>
 )
+export const IconServer = ({ size }: P): JSX.Element => (
+  <Svg size={size}><rect x="3" y="3" width="18" height="7" rx="2" /><rect x="3" y="14" width="18" height="7" rx="2" /><line x1="7" y1="6.5" x2="7.01" y2="6.5" /><line x1="7" y1="17.5" x2="7.01" y2="17.5" /><line x1="11" y1="6.5" x2="17" y2="6.5" /><line x1="11" y1="17.5" x2="17" y2="17.5" /></Svg>
+)
 export const IconRefresh = ({ size }: P): JSX.Element => (
   <Svg size={size}><polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" /></Svg>
 )

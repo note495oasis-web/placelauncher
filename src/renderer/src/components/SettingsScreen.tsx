@@ -18,7 +18,6 @@ export interface Settings {
   javaPath: string
   gameDir: string
   proxy: ProxySettings
-  curseforgeApiKey: string
   microsoftClientId: string
   backendUrl: string
   showAllVersions: boolean
@@ -374,9 +373,6 @@ export default function SettingsScreen({ onStartTour }: { onStartTour?: () => vo
         </Field>
         <Field label="Microsoft Client ID" hint="Пусто = встроенный публичный ID; можно указать свой (Azure App Registration)">
           <TextInput value={settings.microsoftClientId} onChange={(e) => patch('microsoftClientId', e.target.value)} />
-        </Field>
-        <Field label="CurseForge API Key" hint="Нужен для поиска модов в CurseForge">
-          <TextInput type="password" value={settings.curseforgeApiKey} onChange={(e) => patch('curseforgeApiKey', e.target.value)} />
         </Field>
       </div>
 

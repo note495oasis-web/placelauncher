@@ -13,6 +13,70 @@ export interface InstanceLoaderInfo {
   version: string
 }
 
+export type ServerCore = 'vanilla' | 'paper' | 'purpur' | 'fabric' | 'forge' | 'neoforge' | 'quilt'
+
+export interface ServerProperties {
+  'server-ip': string
+  'server-port': number
+  'max-players': number
+  'online-mode': boolean
+  'white-list': boolean
+  motd: string
+  difficulty: string
+  gamemode: string
+  pvp: boolean
+  'allow-flight': boolean
+  'spawn-monsters': boolean
+  'spawn-animals': boolean
+  'enable-command-block': boolean
+  'view-distance': number
+  'simulation-distance': number
+  [key: string]: string | number | boolean
+}
+
+export interface LocalServer {
+  id: string
+  displayName: string
+  versionId: string
+  core: ServerCore
+  coreVersion?: string
+  coreBuild?: string
+  jarPath?: string
+  launchArgsFile?: string
+  javaMajor?: number
+  memoryMb: number
+  javaArgs?: string
+  eulaAccepted: boolean
+  createdAt: number
+  lastPlayed?: number
+  installedAt?: number
+  properties: ServerProperties
+}
+
+export interface ServerNetworkInfo {
+  hostname: string
+  addresses: { address: string; name: string }[]
+}
+
+export interface ServerProgress {
+  serverId: string
+  phase: string
+  done: number
+  total: number
+}
+
+export interface ServerStatus {
+  serverId: string
+  state: 'starting' | 'running' | 'stopping' | 'stopped' | 'error'
+  code?: number | null
+  message?: string
+}
+
+export interface ServerLogEvent {
+  serverId: string
+  line: string
+}
+
 export interface LauncherInstance {
   name: string
   displayName: string
@@ -250,6 +314,58 @@ const api = {
   setCover: (name: string, dataUrl: string | null): Promise<string | null> =>
     ipcRenderer.invoke('instance:cover:set', name, dataUrl),
   openInstanceFile: (name: string, rel: string): Promise<string> => ipcRenderer.invoke('instance:openFile', name, rel),
+
+  listServers: (): Promise<LocalServer[]> => ipcRenderer.invoke('servers:list'),
+  getServerNetworkInfo: (): Promise<ServerNetworkInfo> => ipcRenderer.invoke('servers:network'),
+  createServer: (opts: {
+    displayName: string
+    versionId: string
+    core: ServerCore
+    memoryMb?: number
+    port?: number
+  }): Promise<LocalServer> => ipcRenderer.invoke('servers:create', opts),
+  updateServer: (id: string, patch: Partial<LocalServer>): Promise<LocalServer> =>
+    ipcRenderer.invoke('servers:update', id, patch),
+  acceptServerEula: (id: string): Promise<LocalServer> => ipcRenderer.invoke('servers:eula', id),
+  installServerCore: (id: string): Promise<LocalServer> => ipcRenderer.invoke('servers:install', id),
+  startServer: (id: string): Promise<number> => ipcRenderer.invoke('servers:start', id),
+  stopServer: (id: string): Promise<boolean> => ipcRenderer.invoke('servers:stop', id),
+  sendServerCommand: (id: string, command: string): Promise<boolean> => ipcRenderer.invoke('servers:command', id, command),
+  getServerLogs: (id: string): Promise<string[]> => ipcRenderer.invoke('servers:logs', id),
+  runningServers: (): Promise<string[]> => ipcRenderer.invoke('servers:running'),
+  isServerCoreReady: (id: string): Promise<boolean> => ipcRenderer.invoke('servers:ready', id),
+  openServerFolder: (id: string): Promise<string> => ipcRenderer.invoke('servers:openFolder', id),
+  deleteServer: (id: string): Promise<LocalServer[]> => ipcRenderer.invoke('servers:delete', id),
+  listServerContent: (id: string, subdir: string): Promise<string[]> => ipcRenderer.invoke('servers:content:list', id, subdir),
+  installServerContent: (
+    id: string,
+    source: 'modrinth' | 'curseforge' | 'url',
+    projectId: string | undefined,
+    file: { url: string; filename: string; size?: number },
+    subdir: string
+  ): Promise<string[]> => ipcRenderer.invoke('servers:content:install', id, source, projectId, file, subdir),
+  removeServerContent: (id: string, subdir: string, filename: string): Promise<string[]> =>
+    ipcRenderer.invoke('servers:content:remove', id, subdir, filename),
+  onServerProgress: (cb: (progress: ServerProgress) => void): (() => void) => {
+    const listener = (_event: unknown, progress: ServerProgress): void => cb(progress)
+    ipcRenderer.on('servers:progress', listener)
+    return () => ipcRenderer.removeListener('servers:progress', listener)
+  },
+  onServerLog: (cb: (event: ServerLogEvent) => void): (() => void) => {
+    const listener = (_event: unknown, event: ServerLogEvent): void => cb(event)
+    ipcRenderer.on('servers:log', listener)
+    return () => ipcRenderer.removeListener('servers:log', listener)
+  },
+  onServerInstallLog: (cb: (event: ServerLogEvent) => void): (() => void) => {
+    const listener = (_event: unknown, event: ServerLogEvent): void => cb(event)
+    ipcRenderer.on('servers:install-log', listener)
+    return () => ipcRenderer.removeListener('servers:install-log', listener)
+  },
+  onServerStatus: (cb: (status: ServerStatus) => void): (() => void) => {
+    const listener = (_event: unknown, status: ServerStatus): void => cb(status)
+    ipcRenderer.on('servers:status', listener)
+    return () => ipcRenderer.removeListener('servers:status', listener)
+  },
 
   listBackups: (name: string): Promise<BackupEntry[]> => ipcRenderer.invoke('instance:backups:list', name),
   createBackup: (name: string, label?: string): Promise<BackupEntry[]> =>

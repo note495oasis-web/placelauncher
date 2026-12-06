@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import PlayScreen from './components/PlayScreen'
+import ServersScreen from './components/ServersScreen'
 import ModpacksScreen from './components/ModpacksScreen'
 import LogsScreen from './components/LogsScreen'
 import SettingsScreen from './components/SettingsScreen'
@@ -12,10 +13,10 @@ import Tour from './components/Tour'
 import SkinHead from './components/SkinHead'
 import { Spinner } from './components/ui'
 import { ToastProvider } from './components/toast'
-import { IconPlay, IconGrid, IconTerminal, IconGear, IconPlus, IconChevronLeft, IconChevronRight } from './components/Icons'
+import { IconPlay, IconGrid, IconTerminal, IconGear, IconPlus, IconChevronLeft, IconChevronRight, IconServer } from './components/Icons'
 import logo from './assets/logo.png'
 
-type Tab = 'play' | 'modpacks' | 'logs' | 'settings'
+type Tab = 'play' | 'servers' | 'modpacks' | 'logs' | 'settings'
 
 function accountTypeLabel(t: string): string {
   return t === 'microsoft' ? 'Microsoft' : t === 'authlib' ? 'ely.by' : 'оффлайн'
@@ -23,6 +24,7 @@ function accountTypeLabel(t: string): string {
 
 const tabs: { id: Tab; label: string; icon: JSX.Element }[] = [
   { id: 'play', label: 'Играть', icon: <IconPlay size={17} /> },
+  { id: 'servers', label: 'Серверы', icon: <IconServer size={17} /> },
   { id: 'modpacks', label: 'Модпаки', icon: <IconGrid size={17} /> },
   { id: 'logs', label: 'Логи', icon: <IconTerminal size={17} /> },
   { id: 'settings', label: 'Настройки', icon: <IconGear size={17} /> }
@@ -33,6 +35,7 @@ export default function App(): JSX.Element {
   const [collapsed, setCollapsed] = useState(false)
   const [version, setVersion] = useState('…')
   const [createOpen, setCreateOpen] = useState(false)
+  const [serverCreateSignal, setServerCreateSignal] = useState(0)
   const [refreshToken, setRefreshToken] = useState(0)
   const [activeAccount, setActiveAccount] = useState<LauncherAccount | null | undefined>(undefined)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
@@ -120,6 +123,7 @@ export default function App(): JSX.Element {
               <div className={`tab-pane ${tab === 'play' ? '' : 'hidden'}`}>
                 <PlayScreen refreshToken={refreshToken} onCreate={() => setCreateOpen(true)} />
               </div>
+              <div className={`tab-pane ${tab === 'servers' ? '' : 'hidden'}`}><ServersScreen createSignal={serverCreateSignal} /></div>
               <div className={`tab-pane ${tab === 'modpacks' ? '' : 'hidden'}`}><ModpacksScreen /></div>
               <div className={`tab-pane ${tab === 'logs' ? '' : 'hidden'}`}><LogsScreen /></div>
               <div className={`tab-pane ${tab === 'settings' ? '' : 'hidden'}`}>
@@ -134,6 +138,11 @@ export default function App(): JSX.Element {
             open={createOpen}
             onClose={() => setCreateOpen(false)}
             onCreated={() => setRefreshToken((t) => t + 1)}
+            onCreateServer={() => {
+              setCreateOpen(false)
+              setTab('servers')
+              setServerCreateSignal((s) => s + 1)
+            }}
           />
           <AccountMenu
             open={accountMenuOpen}

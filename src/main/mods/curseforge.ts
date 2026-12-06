@@ -5,11 +5,12 @@ import type { ModProject, ModFile, ModSearchOptions } from './types'
 const BASE = 'https://api.curseforge.com/v1'
 const GAME_ID = '432'
 
+// Встроенный ключ CurseForge, чтобы поиск модов работал сразу после установки.
+// Пользовательский ключ из настроек (если задан) имеет приоритет.
+const BUILTIN_API_KEY = '$2a$10$9SuWm0fcMJA3pUSjb0bw8ORPWgL31vuKkVTawh4tym/kkmImvXFXq'
+
 function headers(): Record<string, string> {
-  const key = getSettings().curseforgeApiKey
-  if (!key) {
-    throw new Error('Нужен CurseForge API key. Получите его на console.curseforge.com и укажите в настройках.')
-  }
+  const key = getSettings().curseforgeApiKey || BUILTIN_API_KEY
   return { 'x-api-key': key, Accept: 'application/json' }
 }
 
@@ -39,7 +40,15 @@ interface CfFile {
 export async function searchCurseforge(query: string, opts: ModSearchOptions = {}): Promise<ModProject[]> {
   const params = new URLSearchParams({
     gameId: GAME_ID,
-    classId: opts.projectType === 'modpack' ? '4471' : '6',
+    classId: opts.projectType === 'modpack'
+      ? '4471'
+      : opts.projectType === 'plugin'
+        ? '6'
+        : opts.projectType === 'resourcepack'
+          ? '12'
+          : opts.projectType === 'shader'
+            ? '17'
+            : '5',
     searchFilter: query,
     pageSize: String(opts.limit ?? 20),
     index: String(opts.offset ?? 0)

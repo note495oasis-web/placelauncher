@@ -52,7 +52,7 @@ export interface VersionJson {
   mainClass: string
   assets: string
   assetIndex: { id: string; url: string; sha1: string; size: number; totalSize: number }
-  downloads: { client: Artifact; client_mappings?: Artifact }
+  downloads: { client: Artifact; client_mappings?: Artifact; server?: Artifact }
   libraries: Library[]
   javaVersion?: { component: string; majorVersion: number }
   arguments?: { game: (string | RuleArg)[]; jvm: (string | RuleArg)[] }
